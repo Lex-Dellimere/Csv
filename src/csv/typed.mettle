@@ -1,17 +1,4 @@
-// Typed rows: read records into structs and write structs as records.
-//
-// A schema lists the struct's fields. Mettle's compile-time reflection
-// builds it in three lines, in your own code:
-//
-//   var s: CsvSchema* = csv_schema_new();
-//   comptime for f in typeof(Trade).fields {
-//     csv_schema_add(s, f.name, (int32)f.type.kind, f.offset, f.type.size);
-//   }
-//
-// Columns are matched to fields by header name (csv_schema_bind), or by
-// position when there is no header. Supported field types: bool, int8 to
-// int64, uint8 to uint64, float32, float64 and string. Other fields are
-// left alone.
+// Typed rows: a CsvSchema maps struct fields to CSV columns.
 
 import "std/mem";
 import "std/conv";
@@ -36,10 +23,10 @@ export const CSV_KIND_F64 = 11;
 export const CSV_KIND_STRING = 14;
 
 export struct CsvColumn {
-  name: string;       // field name, also the header name it matches
+  name: string;       // also the header name it matches
   kind: int32;        // CSV_KIND_*
-  offset: int64;      // byte offset in the struct
-  size: int64;        // byte size
+  offset: int64;
+  size: int64;
   index: int32;       // record field it reads from; -1 when unbound
 }
 
@@ -49,7 +36,7 @@ export struct CsvSchema {
   cap: int32;
   copy_strings: bool; // decoded strings are malloc'd copies, not views
   empty_zero: bool;   // an empty field decodes to 0 / false instead of failing
-  bound: bool;        // csv_schema_bind has run
+  bound: bool;
 }
 
 export fn csv_schema_new() -> CsvSchema* {
@@ -96,9 +83,8 @@ export fn csv_schema_rename(s: CsvSchema*, field: string, column: string) {
   }
 }
 
-// Binds every field to the header column of the same name. A field with no
-// column is an error (CSV_ERR_MISSING, field = the field's position from 1).
-// Pass 0 for `header` to bind by position.
+// Binds fields to header columns by name (0 for header binds by position). A field with no column
+// gives CSV_ERR_MISSING, field set to the field's position from 1.
 export fn csv_schema_bind(s: CsvSchema*, header: CsvRecord*) -> CsvError {
   var e: CsvError;
   var pos: int32 = 0;
@@ -140,7 +126,6 @@ fn uint_fits(v: uint64, size: int64) -> bool {
   return true;
 }
 
-// Decodes one field's text into the struct field at p.
 fn decode_one(c: CsvColumn*, s: string, p: uint8*, copy: bool, empty_zero: bool) -> bool {
   var k: int32 = c->kind;
   if (k == CSV_KIND_STRING) {
@@ -185,9 +170,8 @@ fn decode_one(c: CsvColumn*, s: string, p: uint8*, copy: bool, empty_zero: bool)
   return true;
 }
 
-// Fills the struct at `out` from a record. String fields are views into
-// the record (valid until the next read) unless the schema copies them.
-// On failure the error names the field (from 1) of the record.
+// Fills the struct at out. Strings are views valid until the next read unless the schema copies.
+// On failure the error names the field (from 1).
 export fn csv_decode(s: CsvSchema*, rec: CsvRecord*, out: rawptr) -> CsvError {
   var e: CsvError;
   var base: uint8* = (uint8*)out;
@@ -224,9 +208,8 @@ export fn csv_decode_free(s: CsvSchema*, row: rawptr) {
   }
 }
 
-// Reads the next record and decodes it. Returns CSV_RECORD, CSV_END or
-// CSV_ERROR (see csv_reader_error). The schema is bound to the header on
-// first use, or by position when the dialect has no header.
+// Reads and decodes the next record: CSV_RECORD, CSV_END or CSV_ERROR (see csv_reader_error).
+// Binds the schema to the header on first use.
 export fn csv_read_row(r: CsvReader*, s: CsvSchema*, out: rawptr) -> int32 {
   if (!s->bound) {
     var h: CsvRecord* = csv_reader_headers(r);
@@ -248,7 +231,6 @@ export fn csv_read_row(r: CsvReader*, s: CsvSchema*, out: rawptr) -> int32 {
   return CSV_RECORD;
 }
 
-// Writes the field names as a header record.
 export fn csv_write_header(w: CsvWriter*, s: CsvSchema*) -> bool {
   for i in 0..s->n {
     if (kind_ok(s->cols[i].kind) && !csv_write_field(w, s->cols[i].name)) { return false; }
@@ -256,7 +238,6 @@ export fn csv_write_header(w: CsvWriter*, s: CsvSchema*) -> bool {
   return csv_write_end(w);
 }
 
-// Writes a struct as one record, fields in schema order.
 export fn csv_write_struct(w: CsvWriter*, s: CsvSchema*, row: rawptr) -> bool {
   var base: uint8* = (uint8*)row;
   for i in 0..s->n {

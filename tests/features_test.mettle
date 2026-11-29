@@ -1,5 +1,4 @@
-// Headers, trimming, comments, BOM, strict errors with positions, field
-// counts, UTF-8 checks, size limits and typed rows.
+// Headers, trimming, comments, BOM, strict errors, field counts, UTF-8 checks, size limits and typed rows.
 import "std/io";
 import "std/mem";
 import "csv/csv";
@@ -68,7 +67,6 @@ fn main() -> int32 {
   t_ok("header only", render("a,b\n", d) == "");
   t_ok("empty input", render("", d) == "");
 
-  // BOM.
   var p: CsvDialect = csv_dialect_python();
   t_ok("bom skipped", render((t_hex("efbbbf") + "a,b"), p) == "<a><b>|");
   p.keep_bom = true;
@@ -76,7 +74,6 @@ fn main() -> int32 {
   p.keep_bom = false;
   t_ok("bom only", render((t_hex("efbbbf")), p) == "");
 
-  // Trimming.
   var tr: CsvDialect = csv_dialect();
   tr.trim = CSV_TRIM_ALL;
   r = csv_reader_from_string(" a , b\t\n 1 ,\" 2 \"\n", tr);
@@ -90,7 +87,6 @@ fn main() -> int32 {
   t_ok("trim headers only", csv_record_get(h, 0) == "a" && t_render(r, g_out, 4096) == "< 1 >|");
   csv_reader_free(r);
 
-  // Comments, initial spaces, custom terminator, blank lines.
   var c: CsvDialect = csv_dialect_python();
   c.comment = (uint8)'#';
   t_ok("comments", render("#x\na\n#y,z\r\n#\nb", c) == "<a>|<b>|");
@@ -105,7 +101,6 @@ fn main() -> int32 {
   bs.blank_lines = CSV_BLANK_SKIP;
   t_ok("blank skip", render("a\n\r\n\rb", bs) == "<a>|<b>|");
 
-  // Strict errors, with line and column of the offending byte.
   var st: CsvDialect = csv_dialect_rfc4180();
   st.has_header = false;
   t_ok("strict quote in field", at(first_error("a,b\nc,d\"e\n", st), CSV_ERR_QUOTE, 2, 4, 2, 2));
@@ -128,7 +123,6 @@ fn main() -> int32 {
   var fe: CsvError = first_error("a,b\nc\n", fc);
   t_ok("field count numbers", fe.expected == 2 && fe.got == 1);
 
-  // UTF-8 checks.
   var u: CsvDialect = csv_dialect_python();
   u.check_utf8 = true;
   t_ok("utf8 ok", render("é,日本,😀", u) == "<é><日本><😀>|");
@@ -137,7 +131,6 @@ fn main() -> int32 {
   t_ok("utf8 overlong", render((t_hex("c080")), u) == ("!06<" + t_hex("c080") + ">|"));
   t_ok("utf8 cut", render(("ab" + t_hex("e697")), u) == ("!06<ab" + t_hex("e697") + ">|"));
 
-  // Size limit on a stream.
   var lim: CsvDialect = csv_dialect_python();
   lim.max_record = 100;
   var big: uint8* = (uint8*)malloc(1000);
@@ -160,7 +153,6 @@ fn main() -> int32 {
   csv_record_free(&keep);
   csv_reader_free(r);
 
-  // Typed rows by header name, in any column order.
   var sch: CsvSchema* = trade_schema();
   r = csv_reader_from_string("note,price,sym,qty,open,small\nhi,1.5,ABC,-3,true,255\n,2,\"D,E\",7,0,0\n", csv_dialect());
   var tr1: Trade;
@@ -202,7 +194,6 @@ fn main() -> int32 {
   t_ok("rename", csv_read_row(r, sch, &tr1) == CSV_RECORD && tr1.sym == "Q");
   csv_reader_free(r);
 
-  // Struct rows round-trip through the writer.
   var w: CsvWriter* = csv_writer_new(csv_dialect());
   csv_write_header(w, sch);
   var row: Trade = { sym: "a\"b", qty: -2147483647, price: 0.30000000000000004, open: true, small: (uint8)7, note: "line\nbreak" };

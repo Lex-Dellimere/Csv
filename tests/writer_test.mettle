@@ -1,6 +1,4 @@
-// Writer: byte-for-byte against Python's csv.writer on 3,000 random row
-// sets (minimal, all and non-numeric quoting; CRLF and LF), and every
-// output read back to the same fields.
+// Writer output against Python's csv.writer on random row sets, and read-back round trips.
 import "std/io";
 import "std/mem";
 import "std/file";
@@ -54,7 +52,6 @@ fn main() -> int32 {
       var got: string = csv_writer_bytes(w);
       t_ok("{name} matches python", got == want);
       if (got != want) { println("  want [{want}]\n  got  [{got}]"); }
-      // Read it back.
       var rd: CsvDialect = d;
       rd.has_header = false;
       rd.flexible = true;
@@ -80,7 +77,6 @@ fn main() -> int32 {
   }
   println("cases: {cases}");
 
-  // Escapes instead of doubled quotes, and quoting off with an escape byte.
   var e: CsvDialect = csv_dialect();
   e.escape = (uint8)'\\';
   e.double_quote = false;
@@ -94,7 +90,6 @@ fn main() -> int32 {
   t_ok("never with escape", csv_writer_bytes(w) == "a\\,b,c\\\nd\r\n");
   csv_writer_free(w);
 
-  // Comments, initial spaces and single empty fields round-trip.
   var c: CsvDialect = csv_dialect();
   c.comment = (uint8)'#';
   c.skip_initial_space = true;
@@ -106,7 +101,6 @@ fn main() -> int32 {
   t_ok("comment and space", csv_writer_bytes(w) == "\"#x\",#y\n\" lead\",b\n\"\"\n");
   csv_writer_free(w);
 
-  // Numbers.
   var n: CsvDialect = csv_dialect();
   n.quote_style = CSV_QUOTE_NON_NUMERIC;
   w = csv_writer_new(n);
@@ -120,7 +114,6 @@ fn main() -> int32 {
   t_ok("numbers", csv_writer_bytes(w) == "\"s\",-9223372036854775808,18446744073709551615,0.1,0.1,\"true\"\r\n");
   csv_writer_free(w);
 
-  // A file round trip through a writer and a streaming reader.
   var path: string = "writer_test.tmp.csv";
   var fw: CsvWriter* = csv_writer_create(path, csv_dialect());
   t_ok("create file", fw != 0);

@@ -1,9 +1,4 @@
-// Throughput of the reader and writer, in MB/s.
-//
-//   mbuild bench               (builds in release, writes bench/data.csv once)
-//   mbuild bench -- FILE.csv   (reads FILE instead)
-//
-// tools/bench_ref.sh runs the same reads with Python's csv module and zsv.
+// Throughput of the reader and writer in MB/s, run by mbuild bench.
 import "std/io";
 import "std/mem";
 import "std/file";
@@ -16,8 +11,6 @@ fn mbps(bytes: int64, ns: int64) -> int64 {
   return bytes * 1000 / ns;
 }
 
-// About 100 MB of mixed rows: numbers, short words, quoted text with
-// delimiters and doubled quotes, and empty fields.
 fn make_data(path: string) {
   var w: CsvWriter* = csv_writer_create(path, csv_dialect());
   if (w == 0) {
@@ -105,7 +98,6 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   csv_reader_free(rf);
   println("read file:    {mbps(size, time_since_ns(t1))} MB/s ({rows} records)");
 
-  // Typed: decode two number columns per row.
   var t2: int64 = time_mono_ns();
   var rt: CsvReader* = csv_reader_from_string(data, csv_dialect());
   var rec3: CsvRecord;
@@ -122,7 +114,6 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   csv_reader_free(rt);
   println("read + parse: {mbps(size, time_since_ns(t2))} MB/s ({q})");
 
-  // Write the records back out, in memory.
   var r4: CsvReader* = csv_reader_from_string(data, d);
   var w: CsvWriter* = csv_writer_new(csv_dialect());
   var rec4: CsvRecord;

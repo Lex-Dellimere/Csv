@@ -1,11 +1,4 @@
-// Random and mutated input in random dialects. Nothing may crash, and:
-//  - reading from memory and as a stream (random chunk and buffer sizes)
-//    gives the same records and the same error;
-//  - a lenient flexible reader never reports an error;
-//  - errors point inside the input;
-//  - writing the records and reading them back gives the same records;
-//  - the number parsers never crash, and parsed floats format and parse
-//    back to the same bits.
+// Random and mutated input in random dialects: no crashes, memory and stream reads agree, written records read back the same.
 import "std/io";
 import "std/mem";
 import "csv/csv";
@@ -163,7 +156,6 @@ fn main() -> int32 {
       if (!d.strict && d.flexible && !d.check_utf8) { t_ok("lenient never fails {it}", false); }
     }
 
-    // Write what was read, read it again.
     var rd: CsvDialect = d;
     rd.flexible = true;
     rd.has_header = false;
@@ -200,7 +192,6 @@ fn main() -> int32 {
       csv_writer_free(w);
     }
 
-    // Number parsers on the same bytes.
     var f: float64 = 0.0;
     if (csv_parse_f64(data, &f) && f == f) {
       var nb: uint8[40];
@@ -213,7 +204,6 @@ fn main() -> int32 {
     var fv: float32 = (float32)0.0;
     csv_parse_f32(data, &fv);
   }
-  // Random numeric-looking text.
   var digits: string = "0123456789.eE+-";
   for it2 in 0..30000 {
     var n2: int64 = pick(40) + 1;

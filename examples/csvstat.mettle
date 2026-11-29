@@ -1,7 +1,4 @@
-// csvstat: counts records and fields in a CSV file, streaming, and reports
-// the first error with its line and column.
-//
-//   csvstat FILE [DELIMITER]
+// csvstat FILE [DELIMITER]: counts records and fields and reports the first error with its line and column.
 import "std/io";
 import "std/conv";
 import "csv/csv";

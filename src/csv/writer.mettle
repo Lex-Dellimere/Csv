@@ -1,9 +1,4 @@
-// The writer. It quotes exactly when the reader needs it to get the same
-// fields back: a field is quoted when it holds the delimiter, the quote,
-// the escape byte, CR, LF or the record terminator, when it starts with the
-// comment byte or (with skip_initial_space) a space, and when it is the only
-// field of a record and empty, so the record does not read as a blank line.
-// These are the rules of Python's csv.writer and Rust's csv crate.
+// The CSV writer; quoting rules match Python's csv.writer and Rust's csv crate.
 
 import "std/mem";
 import "std/file";
@@ -32,7 +27,7 @@ export struct CsvWriter {
   fd_off: int64;
   own_fd: bool;
   write_fn: Fn(uint8*, int64) -> int64;
-  nf: int32;          // fields written in the current record
+  nf: int32;
   last_bare_empty: bool;
   records: int64;
   failed: bool;
@@ -76,16 +71,14 @@ export fn csv_writer_new(d: CsvDialect) -> CsvWriter* {
   return writer_new(d, SINK_MEM);
 }
 
-// A writer to an open file descriptor, from its offset 0 onward. The
-// descriptor stays yours.
+// Writes to an open descriptor from offset 0; the descriptor stays yours.
 export fn csv_writer_to_fd(fd: int64, d: CsvDialect) -> CsvWriter* {
   var w: CsvWriter* = writer_new(d, SINK_FD);
   if (w != 0) { w->fd = fd; }
   return w;
 }
 
-// Creates (or empties) a file and writes to it. Returns 0 if it cannot be
-// created. csv_writer_close flushes and closes it.
+// Creates or empties a file; returns 0 if that fails. csv_writer_close closes it.
 export fn csv_writer_create(path: string, d: CsvDialect) -> CsvWriter* {
   var fd: int64 = file_open(path, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE);
   if (fd < 0) { return (CsvWriter*)0; }
@@ -174,8 +167,7 @@ export fn csv_writer_flush(w: CsvWriter*) -> bool {
   var tbl: uint8* = &w->special[0];
   var p: uint8* = s.chars;
   var i: int64 = 0;
-  // Eight bytes at a time: a word with no delimiter, quote, escape or byte
-  // below 14 is skipped whole; any other word is checked byte by byte.
+  // A word with no delimiter, quote, escape or byte below 14 is skipped whole.
   var kd: uint64 = w->kd;
   var kq: uint64 = w->kq;
   var ke: uint64 = w->ke;
@@ -221,8 +213,7 @@ fn write_quoted(w: CsvWriter*, s: string) -> bool {
   return put(w, q);
 }
 
-// Writes with the escape byte before each special byte, for when quoting
-// is off.
+// Puts the escape byte before each special byte; used when quoting is off.
 fn write_escaped(w: CsvWriter*, s: string) -> bool {
   var d: CsvDialect* = &w->d;
   var e: uint8 = d->escape;
@@ -267,7 +258,6 @@ fn write_escaped(w: CsvWriter*, s: string) -> bool {
   return put_bytes(w, s.chars, (int64)s.length);
 }
 
-// Writes one field of the current record.
 export fn csv_write_field(w: CsvWriter*, s: string) -> bool {
   return write_one(w, s, false);
 }
@@ -311,13 +301,11 @@ export fn csv_write_f32(w: CsvWriter*, v: float32) -> bool {
   return write_one(w, str_from_bytes((cstring)&b[0], (int64)n), true);
 }
 
-// Writes true or false.
 export fn csv_write_bool(w: CsvWriter*, v: bool) -> bool {
   if (v) { return write_one(w, "true", false); }
   return write_one(w, "false", false);
 }
 
-// Ends the current record with the dialect's line end.
 export fn csv_write_end(w: CsvWriter*) -> bool {
   if (w->failed) { return false; }
   if (w->nf == 1 && w->last_bare_empty) {
@@ -349,7 +337,6 @@ export fn csv_write_row(w: CsvWriter*, fields: string[..]) -> bool {
   return csv_write_end(w);
 }
 
-// Writes a record read by a CsvReader.
 export fn csv_write_record(w: CsvWriter*, rec: CsvRecord*) -> bool {
   for i in 0..rec->n {
     if (!csv_write_field(w, rec->fields[i])) { return false; }
@@ -357,8 +344,7 @@ export fn csv_write_record(w: CsvWriter*, rec: CsvRecord*) -> bool {
   return csv_write_end(w);
 }
 
-// Everything written so far that has not been flushed. For a memory writer
-// that is the whole output. The view is valid until the next write.
+// Unflushed output, all of it for a memory writer; the view is valid until the next write.
 export fn csv_writer_bytes(w: CsvWriter*) -> string {
   return str_from_bytes((cstring)w->buf, w->len);
 }
@@ -374,8 +360,7 @@ export fn csv_writer_free(w: CsvWriter*) {
   free(w);
 }
 
-// Flushes, closes a file opened by csv_writer_create, and frees the writer.
-// Returns false if anything failed along the way.
+// Flushes, closes and frees the writer; returns false if anything failed.
 export fn csv_writer_close(w: CsvWriter*) -> bool {
   if (w == 0) { return false; }
   var ok: bool = csv_writer_flush(w) && !w->failed;

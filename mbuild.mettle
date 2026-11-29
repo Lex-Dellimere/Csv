@@ -1,7 +1,3 @@
-// mbuild.mettle: the project file for csv. `mbuild help` lists its commands.
-//
-// Layout: src/csv.mettle is the facade; modules sit in src/csv/.
-// Tests: tests/<name>_test.mettle, run with `mbuild test` and `mbuild test -r`.
 import "mbuild/api";
 
 fn project() {

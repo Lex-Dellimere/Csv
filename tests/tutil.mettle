@@ -53,7 +53,6 @@ export fn t_line(s: string, pos: int64*) -> string {
   return str_from_bytes((cstring)(s.chars + start), i - start);
 }
 
-// The word at index k (space separated), or "".
 export fn t_word(s: string, k: int32) -> string {
   var i: int64 = 0;
   var n: int64 = (int64)s.length;
@@ -97,7 +96,6 @@ export fn t_int(s: string) -> int64 {
   return v;
 }
 
-// Applies one "set KEY VALUE" line.
 export fn t_set(d: CsvDialect*, key: string, v: int64) {
   if (key == "header") { d->has_header = v != 0; }
   if (key == "flexible") { d->flexible = v != 0; }

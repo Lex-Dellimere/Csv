@@ -1,5 +1,4 @@
-// Errors carry where they happened: byte offset, line and column (both
-// counted from 1, columns in bytes), the record number and the field.
+// Error kinds and the CsvError that locates them: byte, line, column, record and field.
 
 import "std/conv";
 
@@ -27,7 +26,6 @@ export struct CsvError {
   got: int32;         // CSV_ERR_FIELD_COUNT: fields found
 }
 
-// A short description of an error kind.
 export fn csv_error_text(kind: int32) -> string {
   switch (kind) {
     case 0: { return "no error"; }
@@ -60,9 +58,7 @@ fn put_int(buf: uint8*, cap: int64, at: int64, v: int64) -> int64 {
   return put_str(buf, cap, at, s);
 }
 
-// Writes a one-line description into buf, for example
-// "line 3, column 7 (record 3, field 2): quote inside an unquoted field".
-// Returns a view of the text, cut short if buf is too small.
+// Writes a one-line description into buf, cut short if buf is too small; returns a view of it.
 export fn csv_error_format(e: CsvError, buf: uint8*, cap: int64) -> string {
   var at: int64 = 0;
   if (e.line > 0) {

@@ -1,8 +1,4 @@
-// Reader conformance: csv-core's reader tests, the csv-spectrum files and
-// 10,000 random inputs in random dialects as Python's csv.reader parses
-// them (tools/gen_tests.py). Every case is read from memory and again as a
-// stream fed a few bytes at a time into a tiny buffer, so the refill paths
-// see every input too.
+// Reader conformance against csv-core, csv-spectrum and Python's csv.reader (tools/gen_tests.py).
 import "std/io";
 import "std/mem";
 import "csv/csv";
