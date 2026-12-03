@@ -1,10 +1,11 @@
-// Exact number parsing (Clinger fast path, big integer fallback) and shortest float formatting (Burger and Dybvig).
+// exact number parsing (Clinger fast path, big integer fallback)
+// and shortest float formatting (Burger and Dybvig)
 
 const LIMBS = 140;
 const M32: uint64 = 4294967295;
 const MAX_DIGITS = 768;
 
-// A big unsigned integer: little-endian 32-bit limbs.
+// a big unsigned integer: little-endian 32-bit limbs
 struct Big {
   n: int32;
   d: uint32[140];
@@ -119,7 +120,7 @@ fn big_cmp(a: Big*, b: Big*) -> int32 {
   return 0;
 }
 
-// a = a - b. Needs a >= b.
+// a = a - b. needs a >= b
 fn big_sub(a: Big*, b: Big*) {
   var borrow: int64 = 0;
   for i in 0..a->n {
@@ -189,8 +190,8 @@ fn big_low_nonzero(b: Big*, below: int32) -> bool {
   return false;
 }
 
-// Rounds m * 2^e2 (plus a bit more when sticky) to a float with mbits mantissa bits and
-// exponent bias bias; returns the bit pattern without the sign.
+// rounds m * 2^e2 (plus a bit more when sticky) to a float with mbits mantissa bits and
+// exponent bias bias. returns the bit pattern without the sign
 fn round_float(m: uint64, e2: int32, sticky: bool, mbits: int32, bias: int32) -> uint64 {
   if (m == 0) { return 0; }
   while ((m >> 63) == 0) {
@@ -223,8 +224,8 @@ fn round_float(m: uint64, e2: int32, sticky: bool, mbits: int32, bias: int32) ->
   if (up) { mant = mant + 1; }
   var hidden: uint64 = (uint64)1 << (uint64)mbits;
   if (biased == 0) {
-    // Subnormal; rounding up may reach the smallest normal, which the
-    // hidden bit then encodes correctly.
+    // subnormal. rounding up may reach the smallest normal, which the
+    // hidden bit then encodes correctly
     if (mant >= hidden) { return ((uint64)1 << (uint64)mbits) | (mant - hidden); }
     return mant;
   }
@@ -263,7 +264,7 @@ fn parse_float_bits(s: string, mbits: int32, bias: int32, out: uint64*) -> bool 
     neg = s.chars[i] == (uint8)'-';
     i = i + 1;
   }
-  // The sign bit sits just above the exponent: bit 63 or bit 31.
+  // the sign bit sits just above the exponent: bit 63 or bit 31
   var sign: uint64 = 0;
   if (neg && bias == 1023) { sign = (uint64)1 << 63; }
   if (neg && bias == 127) { sign = (uint64)1 << 31; }
@@ -354,7 +355,7 @@ fn parse_float_bits(s: string, mbits: int32, bias: int32, out: uint64*) -> bool 
     return true;
   }
   // Clinger's fast path: digits and power of ten are exact float64 values, so one multiply or
-  // divide rounds correctly; a float32 result rounds once from that float64.
+  // divide rounds correctly. a float32 result rounds once from that float64
   if (nd <= 15 && e10 >= -22 && e10 <= 22) {
     var v: uint64 = 0;
     for k in 0..nd { v = v * 10 + (uint64)digits[k]; }
@@ -378,7 +379,11 @@ fn parse_float_bits(s: string, mbits: int32, bias: int32, out: uint64*) -> bool 
   num.n = 0;
   for k in 0..nd {
     big_mul_small(&num, (uint32)10);
-    if (num.n == 0) { big_set(&num, (uint64)digits[k]); } else { big_add_small(&num, (uint32)digits[k]); }
+    if (num.n == 0) {
+      big_set(&num, (uint64)digits[k]);
+    } else {
+      big_add_small(&num, (uint32)digits[k]);
+    }
   }
   if (e10 >= 0) {
     big_mul_pow10(&num, (int32)e10);
@@ -401,7 +406,11 @@ fn parse_float_bits(s: string, mbits: int32, bias: int32, out: uint64*) -> bool 
     var b: Big;
     big_copy(&a, &num);
     big_copy(&b, &den);
-    if (k >= 0) { big_shl(&a, k); } else { big_shl(&b, -k); }
+    if (k >= 0) {
+      big_shl(&a, k);
+    } else {
+      big_shl(&b, -k);
+    }
     big_shl(&b, 63);
     q = 0;
     for bit in 0..64 {
@@ -412,7 +421,7 @@ fn parse_float_bits(s: string, mbits: int32, bias: int32, out: uint64*) -> bool 
       }
       big_shr1(&b);
     }
-    // The loop above shifted b once too often; a is the true remainder.
+    // the loop above shifted b once too often. a is the true remainder
     big_copy(&rem, &a);
     if ((q >> 63) == 1) { break; }
     k = k + 1;
@@ -422,8 +431,8 @@ fn parse_float_bits(s: string, mbits: int32, bias: int32, out: uint64*) -> bool 
   return true;
 }
 
-// Parses [+-]digits[.digits][e[+-]digits], .5, 5., and inf, infinity and nan in any case.
-// No spaces; returns false for anything else.
+// parses [+-]digits[.digits][e[+-]digits], .5, 5., and inf, infinity and nan in any case.
+// no spaces. returns false for anything else
 export fn csv_parse_f64(s: string, out: float64*) -> bool {
   var bits: uint64 = 0;
   if (!parse_float_bits(s, 52, 1023, &bits)) { return false; }
@@ -431,7 +440,7 @@ export fn csv_parse_f64(s: string, out: float64*) -> bool {
   return true;
 }
 
-// Parses a float32, rounded once, correctly, from the decimal text.
+// parses a float32, rounded once, correctly, from the decimal text
 export fn csv_parse_f32(s: string, out: float32*) -> bool {
   var bits: uint64 = 0;
   if (!parse_float_bits(s, 23, 127, &bits)) { return false; }
@@ -440,8 +449,8 @@ export fn csv_parse_f32(s: string, out: float32*) -> bool {
   return true;
 }
 
-// Parses a signed decimal integer with an optional + or - sign. Returns
-// false on any other byte, on empty text and on overflow.
+// parses a signed decimal integer with an optional + or - sign. returns
+// false on any other byte, on empty text and on overflow
 export fn csv_parse_i64(s: string, out: int64*) -> bool {
   var n: int64 = (int64)s.length;
   var i: int64 = 0;
@@ -470,7 +479,7 @@ export fn csv_parse_i64(s: string, out: int64*) -> bool {
   return true;
 }
 
-// Parses an unsigned decimal integer (an optional + sign is allowed).
+// parses an unsigned decimal integer (an optional + sign is allowed)
 export fn csv_parse_u64(s: string, out: uint64*) -> bool {
   var n: int64 = (int64)s.length;
   var i: int64 = 0;
@@ -490,7 +499,7 @@ export fn csv_parse_u64(s: string, out: uint64*) -> bool {
   return true;
 }
 
-// Parses true/false (any case) and 1/0.
+// parses true/false (any case) and 1/0
 export fn csv_parse_bool(s: string, out: bool*) -> bool {
   if (word_is(s, 0, "true") || s == "1") {
     *out = true;
@@ -504,8 +513,15 @@ export fn csv_parse_bool(s: string, out: bool*) -> bool {
 }
 
 // Burger and Dybvig shortest digits for f * 2^e (f is the full mantissa): writes values 0..9,
-// returns the count; the value is 0.d1d2...dn times 10^(*k).
-fn shortest_digits(f: uint64, e: int32, p: int32, min_e: int32, digits: uint8*, k: int32*) -> int32 {
+// returns the count. the value is 0.d1d2...dn times 10^(*k)
+fn shortest_digits(
+  f: uint64,
+  e: int32,
+  p: int32,
+  min_e: int32,
+  digits: uint8*,
+  k: int32*
+) -> int32 {
   var r: Big;
   var s: Big;
   var mp: Big;
@@ -546,7 +562,7 @@ fn shortest_digits(f: uint64, e: int32, p: int32, min_e: int32, digits: uint8*, 
       big_set(&mm, 1);
     }
   }
-  // Estimate k = ceil(log10(v)); it may be one too small, fixed below.
+  // estimate k = ceil(log10(v)). it may be one too small, fixed below
   var bl: int32 = 0;
   var t: uint64 = f;
   while (t != 0) {
@@ -696,13 +712,13 @@ fn format_bits(bits: uint64, mbits: int32, bias: int32, neg: bool, out: uint8*) 
   return layout(neg, &digits[0], nd, k, out);
 }
 
-// Writes the shortest text that reads back to v and returns its length. out needs 32 bytes.
+// writes the shortest text that reads back to v and returns its length. out needs 32 bytes
 export fn csv_format_f64(v: float64, out: uint8*) -> int32 {
   var bits: uint64 = *(uint64*)&v;
   return format_bits(bits, 52, 1023, (bits >> 63) == 1, out);
 }
 
-// As csv_format_f64, for float32.
+// as csv_format_f64, for float32
 export fn csv_format_f32(v: float32, out: uint8*) -> int32 {
   var b32: uint32 = *(uint32*)&v;
   var bits: uint64 = (uint64)b32;

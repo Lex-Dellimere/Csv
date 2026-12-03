@@ -1,4 +1,4 @@
-// Reader conformance against csv-core, csv-spectrum and Python's csv.reader (tools/gen_tests.py).
+// reader conformance against csv-core, csv-spectrum and Python's csv.reader (tools/gen_tests.py)
 import "std/io";
 import "std/mem";
 import "csv/csv";

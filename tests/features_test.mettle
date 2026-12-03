@@ -1,4 +1,4 @@
-// Headers, trimming, comments, BOM, strict errors, field counts, UTF-8 checks, size limits and typed rows.
+// headers, trimming, comments, BOM, strict errors, field counts, UTF-8, size limits and typed rows
 import "std/io";
 import "std/mem";
 import "csv/csv";
@@ -30,7 +30,8 @@ fn first_error(s: string, d: CsvDialect) -> CsvError {
 }
 
 fn at(e: CsvError, kind: int32, line: int64, col: int64, rec: int64, field: int32) -> bool {
-  var ok: bool = e.kind == kind && e.line == line && e.column == col && e.record == rec && e.field == field;
+  var ok: bool = e.kind == kind && e.line == line && e.column == col && e.record == rec &&
+    e.field == field;
   if (!ok) { println("  got kind {e.kind} line {e.line} col {e.column} record {e.record} field {e.field}"); }
   return ok;
 }
@@ -56,7 +57,7 @@ fn main() -> int32 {
   g_out = (uint8*)malloc(4096);
   var d: CsvDialect = csv_dialect();
 
-  // Headers are read once and kept.
+  // headers are read once and kept
   var r: CsvReader* = csv_reader_from_string("a,b\n1,2\n3,4\n", d);
   var h: CsvRecord* = csv_reader_headers(r);
   t_ok("header", h != 0 && h->n == 2 && csv_record_get(h, 1) == "b");
@@ -109,13 +110,16 @@ fn main() -> int32 {
   st.escape = (uint8)'\\';
   t_ok("strict escape at end", at(first_error("a\\", st), CSV_ERR_ESCAPE, 1, 2, 1, 1));
   t_ok("strict multiline ok", render("\"a\nb\",c\r\nd,e", st) == "<a\nb><c>|<d><e>|");
-  t_ok("strict line after quoted newline", at(first_error("\"a\nb\",c\nd,\"e\"x", st), CSV_ERR_AFTER_QUOTE, 3, 6, 2, 2));
+  t_ok(
+    "strict line after quoted newline",
+    at(first_error("\"a\nb\",c\nd,\"e\"x", st), CSV_ERR_AFTER_QUOTE, 3, 6, 2, 2)
+  );
   t_ok("cr lines", at(first_error("a\rb\r\rc\"", st), CSV_ERR_QUOTE, 4, 2, 3, 1));
   var bufe: uint8[160];
   var msg: string = csv_error_format(first_error("a,b\nc,d\"e\n", st), &bufe[0], 160);
   t_ok("error text", msg == "line 2, column 4 (record 2, field 2): quote inside an unquoted field");
 
-  // Field counts: reported, then reading goes on.
+  // field counts: reported, then reading goes on
   var fc: CsvDialect = csv_dialect();
   fc.has_header = false;
   t_ok("field count", render("a,b\nc\nd,e", fc) == "<a><b>|!05<c>|<d><e>|");
@@ -126,7 +130,10 @@ fn main() -> int32 {
   var u: CsvDialect = csv_dialect_python();
   u.check_utf8 = true;
   t_ok("utf8 ok", render("é,日本,😀", u) == "<é><日本><😀>|");
-  t_ok("utf8 bad", render(("a,b" + t_hex("ff") + "c\nd"), u) == ("!06<a><b" + t_hex("ff") + "c>|<d>|"));
+  t_ok(
+    "utf8 bad",
+    render(("a,b" + t_hex("ff") + "c\nd"), u) == ("!06<a><b" + t_hex("ff") + "c>|<d>|")
+  );
   t_ok("utf8 surrogate", render((t_hex("eda080")), u) == ("!06<" + t_hex("eda080") + ">|"));
   t_ok("utf8 overlong", render((t_hex("c080")), u) == ("!06<" + t_hex("c080") + ">|"));
   t_ok("utf8 cut", render(("ab" + t_hex("e697")), u) == ("!06<ab" + t_hex("e697") + ">|"));
@@ -139,16 +146,22 @@ fn main() -> int32 {
   var lr: CsvReader* = csv_reader_from_fn(t_feed_fn(&feed), lim);
   csv_reader_set_buffer(lr, 16);
   var rec: CsvRecord;
-  t_ok("too large", csv_read(lr, &rec) == CSV_ERROR && csv_reader_error(lr).kind == CSV_ERR_TOO_LARGE);
+  t_ok(
+    "too large",
+    csv_read(lr, &rec) == CSV_ERROR && csv_reader_error(lr).kind == CSV_ERR_TOO_LARGE
+  );
   csv_reader_free(lr);
   t_ok("too large in memory", render("a,b\nccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", lim) == "<a><b>|!07");
 
-  // Record copies outlive the reader's buffers.
+  // record copies outlive the reader's buffers
   r = csv_reader_from_string("\"x\"\"y\",z\nq,w", csv_dialect_python());
   csv_read(r, &rec);
   var keep: CsvRecord = csv_record_clone(&rec);
   csv_read(r, &rec);
-  t_ok("clone", keep.n == 2 && keep.fields[0] == "x\"y" && keep.fields[1] == "z" && rec.fields[0] == "q");
+  t_ok(
+    "clone",
+    keep.n == 2 && keep.fields[0] == "x\"y" && keep.fields[1] == "z" && rec.fields[0] == "q"
+  );
   t_ok("clone position", keep.line == 1 && keep.index == 1);
   csv_record_free(&keep);
   csv_reader_free(r);
@@ -156,33 +169,49 @@ fn main() -> int32 {
   var sch: CsvSchema* = trade_schema();
   r = csv_reader_from_string("note,price,sym,qty,open,small\nhi,1.5,ABC,-3,true,255\n,2,\"D,E\",7,0,0\n", csv_dialect());
   var tr1: Trade;
-  t_ok("row 1", csv_read_row(r, sch, &tr1) == CSV_RECORD && tr1.sym == "ABC" && tr1.qty == -3 && tr1.price == 1.5 &&
-    tr1.open && tr1.small == (uint8)255 && tr1.note == "hi");
-  t_ok("row 2", csv_read_row(r, sch, &tr1) == CSV_RECORD && tr1.sym == "D,E" && tr1.qty == 7 && !tr1.open && tr1.note == "");
+  t_ok(
+    "row 1",
+    csv_read_row(r, sch, &tr1) == CSV_RECORD && tr1.sym == "ABC" && tr1.qty == -3 &&
+    tr1.price == 1.5 && tr1.open && tr1.small == (uint8)255 && tr1.note == "hi"
+  );
+  t_ok(
+    "row 2",
+    csv_read_row(r, sch, &tr1) == CSV_RECORD && tr1.sym == "D,E" && tr1.qty == 7 && !tr1.open &&
+    tr1.note == ""
+  );
   t_ok("rows end", csv_read_row(r, sch, &tr1) == CSV_END);
   csv_reader_free(r);
   csv_schema_free(sch);
 
   sch = trade_schema();
   r = csv_reader_from_string("sym,qty,price,open,small,note\nA,1,1,true,256,x\n", csv_dialect());
-  t_ok("u8 overflow", csv_read_row(r, sch, &tr1) == CSV_ERROR && at(csv_reader_error(r), CSV_ERR_PARSE, 2, 0, 2, 5));
+  t_ok(
+    "u8 overflow",
+    csv_read_row(r, sch, &tr1) == CSV_ERROR && at(csv_reader_error(r), CSV_ERR_PARSE, 2, 0, 2, 5)
+  );
   csv_reader_free(r);
   csv_schema_free(sch);
 
   sch = trade_schema();
   r = csv_reader_from_string("sym,qty\nA,1\n", csv_dialect());
-  t_ok("missing column", csv_read_row(r, sch, &tr1) == CSV_ERROR && csv_reader_error(r).kind == CSV_ERR_MISSING);
+  t_ok(
+    "missing column",
+    csv_read_row(r, sch, &tr1) == CSV_ERROR && csv_reader_error(r).kind == CSV_ERR_MISSING
+  );
   csv_reader_free(r);
   csv_schema_free(sch);
 
-  // No header: by position, empty numbers as zero, copied strings, rename.
+  // no header: by position, empty numbers as zero, copied strings, rename
   sch = trade_schema();
   sch->empty_zero = true;
   sch->copy_strings = true;
   var nh: CsvDialect = csv_dialect();
   nh.has_header = false;
   r = csv_reader_from_string("Z,,,,,n", nh);
-  t_ok("by position", csv_read_row(r, sch, &tr1) == CSV_RECORD && tr1.sym == "Z" && tr1.qty == 0 && tr1.note == "n");
+  t_ok(
+    "by position",
+    csv_read_row(r, sch, &tr1) == CSV_RECORD && tr1.sym == "Z" && tr1.qty == 0 && tr1.note == "n"
+  );
   csv_reader_free(r);
   t_ok("copied string survives", tr1.sym == "Z");
   csv_decode_free(sch, &tr1);
@@ -196,12 +225,22 @@ fn main() -> int32 {
 
   var w: CsvWriter* = csv_writer_new(csv_dialect());
   csv_write_header(w, sch);
-  var row: Trade = { sym: "a\"b", qty: -2147483647, price: 0.30000000000000004, open: true, small: (uint8)7, note: "line\nbreak" };
+  var row: Trade = {
+    sym: "a\"b",
+    qty: -2147483647,
+    price: 0.30000000000000004,
+    open: true,
+    small: (uint8)7,
+    note: "line\nbreak"
+  };
   csv_write_struct(w, sch, &row);
   r = csv_reader_from_string(csv_writer_bytes(w), csv_dialect());
   var back: Trade;
-  t_ok("struct round trip", csv_read_row(r, sch, &back) == CSV_RECORD && back.sym == row.sym && back.qty == row.qty &&
-    back.price == row.price && back.open && back.small == row.small && back.note == row.note);
+  t_ok(
+    "struct round trip",
+    csv_read_row(r, sch, &back) == CSV_RECORD && back.sym == row.sym && back.qty == row.qty &&
+    back.price == row.price && back.open && back.small == row.small && back.note == row.note
+  );
   csv_reader_free(r);
   csv_writer_free(w);
   csv_schema_free(sch);

@@ -1,4 +1,4 @@
-// csvstat FILE [DELIMITER]: counts records and fields and reports the first error with its line and column.
+// csvstat FILE [DELIMITER]: counts records and fields, reports the first error with line and column
 import "std/io";
 import "std/conv";
 import "csv/csv";
@@ -12,7 +12,9 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   d.has_header = false;
   if (argc > 2) {
     var delim: string = str_from_cstr(argv[2]);
-    if (delim == "tab") { d.delimiter = (uint8)'\t'; } else if (delim.length > 0) { d.delimiter = delim.chars[0]; }
+    if (delim == "tab") {
+      d.delimiter = (uint8)'\t';
+    } else if (delim.length > 0) { d.delimiter = delim.chars[0]; }
   }
   var path: string = str_from_cstr(argv[1]);
   var r: CsvReader* = csv_reader_open(path, d);

@@ -1,4 +1,4 @@
-// Facade that re-exports every csv module.
+// facade that re-exports every csv module
 
 import "csv/dialect";
 import "csv/error";

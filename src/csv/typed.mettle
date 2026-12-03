@@ -1,4 +1,4 @@
-// Typed rows: a CsvSchema maps struct fields to CSV columns.
+// typed rows: a CsvSchema maps struct fields to CSV columns
 
 import "std/mem";
 import "std/conv";
@@ -8,7 +8,7 @@ import "num";
 import "reader";
 import "writer";
 
-// Field kinds, equal to (int32)f.type.kind for the matching Mettle types.
+// field kinds, equal to (int32)f.type.kind for the matching Mettle types
 export const CSV_KIND_BOOL = 1;
 export const CSV_KIND_I8 = 2;
 export const CSV_KIND_I16 = 3;
@@ -27,7 +27,7 @@ export struct CsvColumn {
   kind: int32;        // CSV_KIND_*
   offset: int64;
   size: int64;
-  index: int32;       // record field it reads from; -1 when unbound
+  index: int32;       // record field it reads from, -1 when unbound
 }
 
 export struct CsvSchema {
@@ -54,8 +54,8 @@ fn kind_ok(kind: int32) -> bool {
   return (kind >= CSV_KIND_BOOL && kind <= CSV_KIND_F64) || kind == CSV_KIND_STRING;
 }
 
-// Adds a field. Fields of other kinds are recorded but never read or
-// written. The column starts bound to its position among added fields.
+// adds a field. fields of other kinds are recorded but never read or
+// written. the column starts bound to its position among added fields
 export fn csv_schema_add(s: CsvSchema*, name: string, kind: int32, offset: int64, size: int64) {
   if (s->n == s->cap) {
     var nc: int32 = s->cap * 2;
@@ -76,15 +76,15 @@ export fn csv_schema_add(s: CsvSchema*, name: string, kind: int32, offset: int64
   s->n = s->n + 1;
 }
 
-// Makes `field` read from (and write as) the header column named `column`.
+// makes `field` read from (and write as) the header column named `column`
 export fn csv_schema_rename(s: CsvSchema*, field: string, column: string) {
   for i in 0..s->n {
     if (s->cols[i].name == field) { s->cols[i].name = column; }
   }
 }
 
-// Binds fields to header columns by name (0 for header binds by position). A field with no column
-// gives CSV_ERR_MISSING, field set to the field's position from 1.
+// binds fields to header columns by name (0 for header binds by position). a field with no column
+// gives CSV_ERR_MISSING, field set to the field's position from 1
 export fn csv_schema_bind(s: CsvSchema*, header: CsvRecord*) -> CsvError {
   var e: CsvError;
   var pos: int32 = 0;
@@ -170,8 +170,8 @@ fn decode_one(c: CsvColumn*, s: string, p: uint8*, copy: bool, empty_zero: bool)
   return true;
 }
 
-// Fills the struct at out. Strings are views valid until the next read unless the schema copies.
-// On failure the error names the field (from 1).
+// fills the struct at out. strings are views valid until the next read unless the schema copies.
+// on failure the error names the field (from 1)
 export fn csv_decode(s: CsvSchema*, rec: CsvRecord*, out: rawptr) -> CsvError {
   var e: CsvError;
   var base: uint8* = (uint8*)out;
@@ -195,7 +195,7 @@ export fn csv_decode(s: CsvSchema*, rec: CsvRecord*, out: rawptr) -> CsvError {
   return ok;
 }
 
-// Frees the strings csv_decode copied into a struct (copy_strings only).
+// frees the strings csv_decode copied into a struct (copy_strings only)
 export fn csv_decode_free(s: CsvSchema*, row: rawptr) {
   if (!s->copy_strings) { return; }
   var base: uint8* = (uint8*)row;
@@ -208,8 +208,8 @@ export fn csv_decode_free(s: CsvSchema*, row: rawptr) {
   }
 }
 
-// Reads and decodes the next record: CSV_RECORD, CSV_END or CSV_ERROR (see csv_reader_error).
-// Binds the schema to the header on first use.
+// reads and decodes the next record: CSV_RECORD, CSV_END or CSV_ERROR (see csv_reader_error).
+// binds the schema to the header on first use
 export fn csv_read_row(r: CsvReader*, s: CsvSchema*, out: rawptr) -> int32 {
   if (!s->bound) {
     var h: CsvRecord* = csv_reader_headers(r);

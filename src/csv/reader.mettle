@@ -1,4 +1,4 @@
-// The streaming reader: one state machine for every dialect, with a SWAR bitmap fast path.
+// the streaming reader: one state machine for every dialect, with a SWAR bitmap fast path
 
 import "std/mem";
 import "std/file";
@@ -26,7 +26,7 @@ const LT14: uint64 = 0x0E0E0E0E0E0E0E0E;
 const GATHER: uint64 = 0x0002040810204081;   // collects the 8 high bits
 
 export struct CsvRecord {
-  fields: string*;   // views into the input or scratch; valid until the next read unless cloned
+  fields: string*;   // views into the input or scratch, valid until the next read unless cloned
   n: int32;
   line: int64;       // line where the record starts, from 1
   byte: int64;
@@ -57,14 +57,14 @@ export struct CsvReader {
   scap: int64;
   slen: int64;
   nf: int32;
-  views: string*;     // field views; scratch fields hold an offset until finish
+  views: string*;     // field views. scratch fields hold an offset until finish
   vcap: int32;
   sidx: int32*;       // indexes of the fields that live in scratch
   nsc: int32;
   cblk: int64;        // bitmap block kept between records (fast path)
   cbend: int64;
   cmask: uint64;
-  expect: int32;      // field count every record must have; -1 before the first
+  expect: int32;      // field count every record must have, -1 before the first
   header: CsvRecord;
   header_done: bool;
   has_header: bool;
@@ -76,7 +76,7 @@ export struct CsvReader {
   return (uint64)c * LO;
 }
 
-// Count of trailing zero bits, by de Bruijn multiplication.
+// count of trailing zero bits, by de Bruijn multiplication
 const DEBRUIJN: uint64 = 0x03f79d71b4cb0a89;
 
 fn make_ctz_table() -> int32[64] {
@@ -95,7 +95,7 @@ const CTZ_TABLE: int32[64] = make_ctz_table();
   return (int64)CTZ_TABLE[((m & (0 - m)) * DEBRUIJN) >> 58];
 }
 
-// Keys broadcast to every byte. Unused keys repeat the delimiter.
+// keys broadcast to every byte. unused keys repeat the delimiter
 struct Keys {
   d: uint64;
   q: uint64;
@@ -108,8 +108,8 @@ struct Keys {
   few: bool;          // only the delimiter and quote are keys
 }
 
-// One bit per byte of buf[at..at+n), n <= 64, set where the byte may be special (delimiter, quote,
-// escape, terminator, any byte below 14). Extra bits, such as borrow carries, only cost time.
+// one bit per byte of buf[at..at+n), n <= 64, set where the byte may be special (delimiter, quote,
+// escape, terminator, any byte below 14). extra bits, such as borrow carries, only cost time
 @noinline fn block_mask(buf: uint8*, at: int64, n: int64, k: Keys*) -> uint64 {
   var mask: uint64 = 0;
   var w: int64 = 0;
@@ -133,8 +133,11 @@ struct Keys {
       var t2: uint64 = x2 ^ kq;
       var t3: uint64 = x2 ^ ke;
       var t4: uint64 = x2 ^ kt;
-      var hm2: uint64 = (((t1 - LO) & ~t1) | ((t2 - LO) & ~t2) | ((t3 - LO) & ~t3) | ((t4 - LO) & ~t4) |
-        ((x2 - LT14) & ~x2)) & HI;
+      var hm2: uint64 = (
+        ((t1 - LO) & ~t1) | ((t2 - LO) & ~t2) | ((t3 - LO) & ~t3) | ((t4 - LO) & ~t4) | (
+          (x2 - LT14) & ~x2
+        )
+      ) & HI;
       mask = mask | (((hm2 * GATHER) >> 56) << (uint64)w);
       w = w + 8;
     }
@@ -187,7 +190,7 @@ fn reader_new(d: CsvDialect) -> CsvReader* {
   return r;
 }
 
-// Reads from memory without copying; field views point into data, which must outlive the reader.
+// reads from memory without copying. field views point into data, which must outlive the reader
 export fn csv_reader_from_string(data: string, d: CsvDialect) -> CsvReader* {
   var r: CsvReader* = reader_new(d);
   if (r == 0) { return r; }
@@ -209,7 +212,7 @@ fn stream_init(r: CsvReader*) {
   }
 }
 
-// Reads an open descriptor from offset 0; the descriptor stays yours.
+// reads an open descriptor from offset 0. the descriptor stays yours
 export fn csv_reader_from_fd(fd: int64, d: CsvDialect) -> CsvReader* {
   var r: CsvReader* = reader_new(d);
   if (r == 0) { return r; }
@@ -219,7 +222,7 @@ export fn csv_reader_from_fd(fd: int64, d: CsvDialect) -> CsvReader* {
   return r;
 }
 
-// Opens a file and reads it as a stream. Returns 0 if it cannot be opened.
+// opens a file and reads it as a stream. returns 0 if it cannot be opened
 export fn csv_reader_open(path: string, d: CsvDialect) -> CsvReader* {
   var fd: int64 = file_open(path, FILE_READ);
   if (fd < 0) { return (CsvReader*)0; }
@@ -232,8 +235,8 @@ export fn csv_reader_open(path: string, d: CsvDialect) -> CsvReader* {
   return r;
 }
 
-// Reads through read(buf, max): fill up to max bytes and return the count, 0 at end of input,
-// or a negative number on failure.
+// reads through read(buf, max): fill up to max bytes and return the count, 0 at end of input,
+// or a negative number on failure
 export fn csv_reader_from_fn(read: Fn(uint8*, int64) -> int64, d: CsvDialect) -> CsvReader* {
   var r: CsvReader* = reader_new(d);
   if (r == 0) { return r; }
@@ -243,8 +246,8 @@ export fn csv_reader_from_fn(read: Fn(uint8*, int64) -> int64, d: CsvDialect) ->
   return r;
 }
 
-// Sets the initial buffer size (64 KiB by default); it grows to hold the longest record.
-// Call before the first read; it does nothing for a reader over a string.
+// sets the initial buffer size (64 KiB by default). it grows to hold the longest record.
+// call before the first read. it does nothing for a reader over a string
 export fn csv_reader_set_buffer(r: CsvReader*, size: int64) {
   if (!r->own_buf || r->len > 0 || size < 1) { return; }
   var nb: uint8* = (uint8*)realloc(r->buf, size);
@@ -275,7 +278,7 @@ fn set_error(r: CsvReader*, kind: int32, at: int64, line: int64, ls: int64, fiel
   r->err.got = 0;
 }
 
-// Pulls more input, keeping the bytes from pos onward.
+// pulls more input, keeping the bytes from pos onward
 fn refill(r: CsvReader*) -> bool {
   if (r->src == SRC_BYTES || r->eof) { return false; }
   r->cbend = 0;
@@ -376,7 +379,7 @@ fn grow_views(r: CsvReader*) -> bool {
   return true;
 }
 
-// A field in scratch: its offset is stored for now, since scratch may move.
+// a field in scratch: its offset is stored for now, since scratch may move
 fn push_scratch(r: CsvReader*, off: int64, len: int64) -> bool {
   if (!push_view(r, (uint8*)off, len)) { return false; }
   r->sidx[r->nsc] = r->nf - 1;
@@ -387,15 +390,23 @@ fn push_scratch(r: CsvReader*, off: int64, len: int64) -> bool {
 const FAST_DONE = 3;
 const FAST_SLOW = 4;
 
-// Fast path for the common dialect (quote byte, no escape, CR/LF ends, no initial-space skipping).
-// Returns FAST_SLOW when the record needs the full state machine; FAST_DONE sets *out to the terminator.
-fn fast_fields(r: CsvReader*, buf: uint8*, p: int64, end: int64, eof: bool, k: Keys*, out: int64*) -> int32 {
+// fast path for the common dialect (quote byte, no escape, CR/LF ends, no initial-space skipping)
+// FAST_SLOW means the record needs the full state machine, FAST_DONE sets *out to the terminator
+fn fast_fields(
+  r: CsvReader*,
+  buf: uint8*,
+  p: int64,
+  end: int64,
+  eof: bool,
+  k: Keys*,
+  out: int64*
+) -> int32 {
   var delim: uint8 = k->bd;
   var quote: uint8 = k->bq;
   var fb: int64 = p;
   var all: uint64 = 0 - (uint64)1;
-  // The block left by the previous record, if p is inside it. Bits below p
-  // are cleared so the walk can take the lowest bit each time.
+  // the block left by the previous record, if p is inside it. bits below p
+  // are cleared so the walk can take the lowest bit each time
   var blk: int64 = r->cblk;
   var bend: int64 = r->cbend;
   var mask: uint64 = 0;
@@ -477,7 +488,11 @@ fn fast_fields(r: CsvReader*, buf: uint8*, p: int64, end: int64, eof: bool, k: K
         if (!scratch_put(r, buf + run, p + 1 - run)) { return FAIL; }
         p = p + 2;
         run = p;
-        if (p < bend) { mq = mq & (all << (uint64)(p - blk)); } else { mq = 0; }
+        if (p < bend) {
+          mq = mq & (all << (uint64)(p - blk));
+        } else {
+          mq = 0;
+        }
         continue;
       }
       closed = true;
@@ -507,7 +522,11 @@ fn fast_fields(r: CsvReader*, buf: uint8*, p: int64, end: int64, eof: bool, k: K
     }
     p = p + 2;
     fb = p;
-    if (p < bend) { mask = mask & (all << (uint64)(p - blk)); } else { mask = 0; }
+    if (p < bend) {
+      mask = mask & (all << (uint64)(p - blk));
+    } else {
+      mask = 0;
+    }
   }
   return FAST_SLOW;
 }
@@ -518,8 +537,8 @@ fn oom(r: CsvReader*) -> int32 {
   return FAIL;
 }
 
-// Parses one record at r->pos. Returns CSV_RECORD, CSV_END, NEED (the buffer ended inside the record)
-// or FAIL. r is unchanged on NEED, so the caller refills and calls again.
+// parses one record at r->pos. returns CSV_RECORD, CSV_END, FAIL or NEED (the buffer ended inside
+// the record). r is unchanged on NEED, so the caller refills and calls again
 fn parse_record(r: CsvReader*, rec: CsvRecord*) -> int32 {
   var buf: uint8* = r->buf;
   var end: int64 = r->len;
@@ -536,7 +555,7 @@ fn parse_record(r: CsvReader*, rec: CsvRecord*) -> int32 {
   var any_term: bool = term == (uint8)CSV_TERM_ANY;
   var strict: bool = r->d.strict;
   var dq: bool = r->d.double_quote;
-  // Scan keys. Unused keys repeat the delimiter so they never add a match.
+  // scan keys. unused keys repeat the delimiter so they never add a match
   var kq: uint8 = quote;
   if (quote == (uint8)0) { kq = delim; }
   var ke: uint8 = esc;
@@ -553,7 +572,8 @@ fn parse_record(r: CsvReader*, rec: CsvRecord*) -> int32 {
   keys.e = bcast(ke);
   keys.t = bcast(kt);
   keys.few = ke == delim && kt == delim;
-  var fast: bool = quote != (uint8)0 && quote != delim && dq && esc == (uint8)0 && any_term && !r->d.skip_initial_space;
+  var fast: bool = quote != (uint8)0 && quote != delim && dq && esc == (uint8)0 && any_term &&
+    !r->d.skip_initial_space;
   var sc: Scan;
   sc.blk = 0;
   sc.bend = 0;
@@ -613,7 +633,11 @@ fn parse_record(r: CsvReader*, rec: CsvRecord*) -> int32 {
       while (q < end) {
         var cq: uint8 = buf[q];
         var is_t: bool = false;
-        if (any_term) { is_t = cq == CR || cq == LF; } else { is_t = cq == term; }
+        if (any_term) {
+          is_t = cq == CR || cq == LF;
+        } else {
+          is_t = cq == term;
+        }
         if (cq == CR || cq == LF) {
           if (cq == CR) {
             if (q + 1 >= end && !eof) { return NEED; }
@@ -722,7 +746,11 @@ fn parse_record(r: CsvReader*, rec: CsvRecord*) -> int32 {
             break;
           }
           var t2: bool = false;
-          if (any_term) { t2 = c2 == CR || c2 == LF; } else { t2 = c2 == term; }
+          if (any_term) {
+            t2 = c2 == CR || c2 == LF;
+          } else {
+            t2 = c2 == term;
+          }
           if (t2) {
             ends_record = true;
             done_field = true;
@@ -733,7 +761,7 @@ fn parse_record(r: CsvReader*, rec: CsvRecord*) -> int32 {
             set_error(r, CSV_ERR_AFTER_QUOTE, p, line, ls, field_no);
             return FAIL;
           }
-          // Repair as Python and csv-core do: keep the text and go on as an unquoted field.
+          // repair as Python and csv-core do: keep the text and go on as an unquoted field
           if (!cp) {
             cp = true;
             sb = r->slen;
@@ -741,7 +769,8 @@ fn parse_record(r: CsvReader*, rec: CsvRecord*) -> int32 {
           if (!scratch_put(r, buf + run, fe - run)) { return oom(r); }
           run = p;
           quoted = false;
-          // With doubled quotes on, the byte after the closing quote is kept as is, even an escape (Python's rule).
+          // with doubled quotes on, the byte after the closing quote is kept as is,
+          // even an escape (Python's rule)
           if (dq && c2 != CR && c2 != LF) { p = p + 1; }
           continue;
         }
@@ -759,7 +788,7 @@ fn parse_record(r: CsvReader*, rec: CsvRecord*) -> int32 {
           continue;
         }
         if (esc == (uint8)0 || c != esc) {
-          // The delimiter or another byte the bitmap flags: plain data here.
+          // the delimiter or another byte the bitmap flags: plain data here
           p = p + 1;
           continue;
         }
@@ -809,7 +838,11 @@ fn parse_record(r: CsvReader*, rec: CsvRecord*) -> int32 {
         break;
       }
       var tu: bool = false;
-      if (any_term) { tu = u == CR || u == LF; } else { tu = u == term; }
+      if (any_term) {
+        tu = u == CR || u == LF;
+      } else {
+        tu = u == term;
+      }
       if (tu) {
         fe = p;
         ends_record = true;
@@ -817,7 +850,7 @@ fn parse_record(r: CsvReader*, rec: CsvRecord*) -> int32 {
         break;
       }
       if (u == CR || u == LF) {
-        // Line break inside a field when a custom terminator is used.
+        // line break inside a field when a custom terminator is used
         var after_cr2: bool = r->last_cr;
         if (p > rs) { after_cr2 = buf[p - 1] == CR; }
         if (u == CR || !after_cr2) { line = line + 1; }
@@ -962,7 +995,7 @@ fn utf8_bad_at(s: string) -> int64 {
   return -1;
 }
 
-// Points scratch fields at the scratch buffer, trims, and checks the record.
+// points scratch fields at the scratch buffer, trims, and checks the record
 fn finish(r: CsvReader*, rec: CsvRecord*, is_header: bool) -> int32 {
   for j in 0..r->nsc {
     var v: string* = &r->views[r->sidx[j]];
@@ -1033,8 +1066,8 @@ fn read_raw(r: CsvReader*, rec: CsvRecord*, is_header: bool) -> int32 {
         if (!refill(r)) { break; }
       }
       if (r->failed) { return CSV_ERROR; }
-      if (r->len - r->pos >= 3 && r->buf[r->pos] == (uint8)0xEF && r->buf[r->pos + 1] == (uint8)0xBB &&
-          r->buf[r->pos + 2] == (uint8)0xBF) {
+      if (r->len - r->pos >= 3 && r->buf[r->pos] == (uint8)0xEF &&
+          r->buf[r->pos + 1] == (uint8)0xBB && r->buf[r->pos + 2] == (uint8)0xBF) {
         r->pos = r->pos + 3;
         r->line_start = r->base + r->pos;
       }
@@ -1061,7 +1094,7 @@ fn read_raw(r: CsvReader*, rec: CsvRecord*, is_header: bool) -> int32 {
   return CSV_END;
 }
 
-// Copies a record into one owned block. Free it with csv_record_free.
+// copies a record into one owned block. free it with csv_record_free
 export fn csv_record_clone(rec: CsvRecord*) -> CsvRecord {
   var out: CsvRecord;
   out.n = rec->n;
@@ -1095,13 +1128,13 @@ export fn csv_record_free(rec: CsvRecord*) {
   rec->n = 0;
 }
 
-// Field i (from 0), or "" when there is no such field.
+// field i (from 0), or "" when there is no such field
 export fn csv_record_get(rec: CsvRecord*, i: int32) -> string {
   if (i < 0 || i >= rec->n) { return ""; }
   return rec->fields[i];
 }
 
-// Index of the first field equal to name, or -1.
+// index of the first field equal to name, or -1
 export fn csv_record_find(rec: CsvRecord*, name: string) -> int32 {
   for i in 0..rec->n {
     if (rec->fields[i] == name) { return i; }
@@ -1126,15 +1159,15 @@ fn read_header(r: CsvReader*) -> int32 {
   return st;
 }
 
-// The header row, or 0 when the dialect has none. Reads it if needed.
+// the header row, or 0 when the dialect has none. reads it if needed
 export fn csv_reader_headers(r: CsvReader*) -> CsvRecord* {
   if (read_header(r) == CSV_ERROR && r->failed) { return (CsvRecord*)0; }
   if (!r->has_header) { return (CsvRecord*)0; }
   return &r->header;
 }
 
-// Reads the next record into rec: CSV_RECORD, CSV_END or CSV_ERROR. Field views stay valid until the next read.
-// After CSV_ERR_FIELD_COUNT or CSV_ERR_UTF8 rec is filled and reading can go on; other errors stop the reader.
+// reads the next record into rec: CSV_RECORD, CSV_END or CSV_ERROR. views last until the next read
+// after CSV_ERR_FIELD_COUNT or CSV_ERR_UTF8 rec is filled and reading goes on. other errors stop it
 export fn csv_read(r: CsvReader*, rec: CsvRecord*) -> int32 {
   if (!r->header_done) {
     var h: int32 = read_header(r);
@@ -1143,12 +1176,12 @@ export fn csv_read(r: CsvReader*, rec: CsvRecord*) -> int32 {
   return read_raw(r, rec, false);
 }
 
-// The last error. kind is CSV_OK when there was none.
+// the last error. kind is CSV_OK when there was none
 export fn csv_reader_error(r: CsvReader*) -> CsvError {
   return r->err;
 }
 
-// Line (from 1) and input byte offset where the next record starts.
+// line (from 1) and input byte offset where the next record starts
 export fn csv_reader_line(r: CsvReader*) -> int64 {
   return r->line;
 }
@@ -1157,7 +1190,7 @@ export fn csv_reader_offset(r: CsvReader*) -> int64 {
   return r->base + r->pos;
 }
 
-// Records read so far, header included.
+// records read so far, header included
 export fn csv_reader_count(r: CsvReader*) -> int64 {
   return r->records;
 }

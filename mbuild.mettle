@@ -14,7 +14,7 @@ fn project() {
 fn deps() {
 }
 
-// bench: build the benchmark in release and run it (`mbuild bench`).
+// bench: build the benchmark in release and run it (`mbuild bench`)
 fn cmd_bench(a: MbArgs*) -> int32 {
   if (mb_mbuild("build -r") != 0) { return 1; }
   return mb_cmd_run(mb_cmd(mb_out("bench", mb_os(), "release")));

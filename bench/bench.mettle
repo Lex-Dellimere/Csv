@@ -1,4 +1,4 @@
-// Throughput of the reader and writer in MB/s, run by mbuild bench.
+// throughput of the reader and writer in MB/s, run by mbuild bench
 import "std/io";
 import "std/mem";
 import "std/file";

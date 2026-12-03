@@ -1,4 +1,5 @@
-// Random and mutated input in random dialects: no crashes, memory and stream reads agree, written records read back the same.
+// random and mutated input in random dialects: no crashes, memory and stream reads agree,
+// written records read back the same
 import "std/io";
 import "std/mem";
 import "csv/csv";
@@ -65,7 +66,7 @@ struct Seen {
   errs: int32;
 }
 
-// Renders records (header included) and remembers the last error.
+// renders records (header included) and remembers the last error
 fn read_all(r: CsvReader*, out: uint8*, cap: int64, seen: Seen*) {
   seen->errs = 0;
   var at: int64 = 0;
@@ -80,7 +81,10 @@ fn read_all(r: CsvReader*, out: uint8*, cap: int64, seen: Seen*) {
         at = at + 1;
       }
     }
-    if (at < cap) { out[at] = (uint8)2; at = at + 1; }
+    if (at < cap) {
+      out[at] = (uint8)2;
+      at = at + 1;
+    }
   }
   var rec: CsvRecord;
   var guard: int32 = 0;
@@ -102,7 +106,10 @@ fn read_all(r: CsvReader*, out: uint8*, cap: int64, seen: Seen*) {
         at = at + 1;
       }
     }
-    if (at < cap) { out[at] = (uint8)2; at = at + 1; }
+    if (at < cap) {
+      out[at] = (uint8)2;
+      at = at + 1;
+    }
   }
   seen->len = at;
 }
@@ -169,8 +176,8 @@ fn main() -> int32 {
       while (true) {
         st1 = csv_read(r1, &rec);
         if (st1 != CSV_RECORD) { break; }
-        // Without quotes a lone empty field cannot be told from a blank
-        // line (Python refuses to write one).
+        // without quotes a lone empty field cannot be told from a blank
+        // line (Python refuses to write one)
         if (d.quote == (uint8)0 && rec.n == 1 && rec.fields[0].length == 0) { can = false; }
         csv_write_record(w, &rec);
       }
@@ -197,7 +204,10 @@ fn main() -> int32 {
       var nb: uint8[40];
       var k: int32 = csv_format_f64(f, &nb[0]);
       var g: float64 = 0.0;
-      t_ok("float round trip {it}", csv_parse_f64(str_from_bytes((cstring)&nb[0], (int64)k), &g) && *(uint64*)&g == *(uint64*)&f);
+      t_ok(
+        "float round trip {it}",
+        csv_parse_f64(str_from_bytes((cstring)&nb[0], (int64)k), &g) && *(uint64*)&g == *(uint64*)&f
+      );
     }
     var iv: int64 = 0;
     csv_parse_i64(data, &iv);
@@ -214,7 +224,11 @@ fn main() -> int32 {
       var nb2: uint8[40];
       var k2: int32 = csv_format_f64(f2, &nb2[0]);
       var g2: float64 = 0.0;
-      t_ok("numeric text round trip {it2}", csv_parse_f64(str_from_bytes((cstring)&nb2[0], (int64)k2), &g2) && *(uint64*)&g2 == *(uint64*)&f2);
+      t_ok(
+        "numeric text round trip {it2}",
+        csv_parse_f64(str_from_bytes((cstring)&nb2[0], (int64)k2), &g2) &&
+        *(uint64*)&g2 == *(uint64*)&f2
+      );
     }
   }
   println("fuzz: {iters} inputs, {trips} write round trips");

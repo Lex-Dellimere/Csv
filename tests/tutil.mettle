@@ -1,4 +1,4 @@
-// Shared helpers for the test programs: checks, data files, hex, dialects.
+// shared helpers for the test programs: checks, data files, hex, dialects
 
 import "std/io";
 import "std/mem";
@@ -23,7 +23,7 @@ export fn t_done(what: string) -> int32 {
   return 0;
 }
 
-// Reads a whole file. Test data lives until exit, so it is never freed.
+// reads a whole file. test data lives until exit, so it is never freed
 export fn t_read(path: string) -> string {
   var fd: int64 = file_open(path, FILE_READ);
   if (fd < 0) {
@@ -43,13 +43,17 @@ export fn t_read(path: string) -> string {
   return str_from_bytes((cstring)buf, got);
 }
 
-// Line iteration: t_line(text, &pos) returns the next line without its LF.
+// line iteration: t_line(text, &pos) returns the next line without its LF
 export fn t_line(s: string, pos: int64*) -> string {
   var start: int64 = *pos;
   var i: int64 = start;
   var n: int64 = (int64)s.length;
   while (i < n && s.chars[i] != (uint8)10) { i = i + 1; }
-  if (i < n) { *pos = i + 1; } else { *pos = n; }
+  if (i < n) {
+    *pos = i + 1;
+  } else {
+    *pos = n;
+  }
   return str_from_bytes((cstring)(s.chars + start), i - start);
 }
 
@@ -80,7 +84,7 @@ fn hexv(c: uint8) -> int32 {
   return (int32)(c - (uint8)'a') + 10;
 }
 
-// Decodes hex into a fresh block (never freed).
+// decodes hex into a fresh block (never freed)
 export fn t_hex(h: string) -> string {
   var n: int64 = (int64)h.length / 2;
   var b: uint8* = (uint8*)malloc(n + 1);
@@ -112,7 +116,7 @@ export fn t_set(d: CsvDialect*, key: string, v: int64) {
   if (key == "eol") { d->line_end = (int32)v; }
 }
 
-// A feed for csv_reader_from_fn that hands out `step` bytes at a time.
+// a feed for csv_reader_from_fn that hands out `step` bytes at a time
 export struct TFeed {
   data: string;
   at: int64;
@@ -130,8 +134,8 @@ export fn t_feed_fn(f: TFeed*) -> Fn(uint8*, int64) -> int64 {
   };
 }
 
-// Reads every record and renders them as one string:
-// each field as <text>, each record ended by |, and on error "!KIND".
+// reads every record and renders them as one string:
+// each field as <text>, each record ended by |, and on error "!KIND"
 export fn t_render(r: CsvReader*, out: uint8*, cap: int64) -> string {
   var at: int64 = 0;
   var rec: CsvRecord;

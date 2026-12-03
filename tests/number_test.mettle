@@ -1,4 +1,4 @@
-// Number formatting and parsing against Python's repr and float(), plus integer edge cases.
+// number formatting and parsing against Python's repr and float(), plus integer edge cases
 import "std/io";
 import "std/conv";
 import "csv/csv";

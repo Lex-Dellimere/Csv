@@ -1,4 +1,4 @@
-// Reads rows into a struct by header name, totals them and writes a summary CSV to standard output.
+// reads rows into a struct by header name, totals them and writes a summary CSV to standard output
 import "std/io";
 import "csv/csv";
 
